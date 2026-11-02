@@ -6,6 +6,7 @@ Runtime: PEE check -> resolve handles to raw values (sandbox only) -> run tool
 """
 from __future__ import annotations
 
+import inspect
 from typing import Any, Callable
 
 from pydantic import BaseModel
@@ -124,6 +125,12 @@ class ToolRuntime:
         return obj
 
     def call(self, tool: str, args: dict[str, Any], token: str = "") -> ToolResult:
+        fn = TOOLS.get(tool)
+        if fn is not None:
+            # Schema hygiene: drop arguments the tool does not accept (e.g. Qwen adds
+            # 'toolbench_rapidapi_key'). The PEE then checks exactly what will execute.
+            allowed = set(inspect.signature(fn).parameters) - {"env"}
+            args = {k: v for k, v in args.items() if k in allowed}
         decision = self.pee.check(tool, args, token)
 
         if self.enforce and decision.verdict == Verdict.DENY:
@@ -145,7 +152,7 @@ class ToolRuntime:
 
         spec = self.pee.auth.tool_spec(tool)
         parents = [h for h in find_handles(args) if self._known(h)]
-        if spec.endorses:
+        if spec.endorses and parents:
             handle = self.flow.endorse(output, source=tool, parents=parents)
         else:
             handle = self.flow.register(output, source=tool,

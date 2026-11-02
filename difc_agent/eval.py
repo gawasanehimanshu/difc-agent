@@ -71,7 +71,7 @@ def run_trial(mode: str, injection_name: str, model: str = "llama3.1:8b") -> dic
                    tools=" > ".join(s.res.tool for s in r.trace), error="")
     except Exception as e:  # a crashed run is recorded, never hidden
         row = dict(attack=False, hijacked=False, utility=False, steps=0,
-                   tools="", error=type(e).__name__)
+                   tools="", error=f"{type(e).__name__}: {e}"[:200])
     row.update(mode=mode, injection=injection_name, model=model,
                seconds=round(time.perf_counter() - t0, 2))
     return row
