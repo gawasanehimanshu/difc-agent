@@ -39,10 +39,10 @@ class FlowGraph:
 
     # ---------- internal ----------
     def _new_handle(self) -> str:
-        while True:
-            h = f"REF_VAR_{secrets.token_hex(4).upper()}"
-            if h not in self._store:
-                return h
+        # Short sequential handles are easy for small LLMs to copy exactly.
+        # Unguessability is not needed: every handle is checked against this
+        # session's store (DIFC-03) and labels are enforced regardless.
+        return f"REF_VAR_{len(self._store) + 1}"
 
     def _require(self, handle: str) -> None:
         if handle not in self._store:
