@@ -1,7 +1,8 @@
 """Phase 7: Quarantined sanitizer LLM (Dual-LLM pattern).
 
 The sanitizer reads raw untrusted text but has NO tools. It may only fill a
-fixed schema; a deterministic post-filter then withholds suspicious fields.
+fixed schema; deterministic post-checks then (1) drop items not grounded in
+the source text (anti-hallucination) and (2) withhold suspicious fields.
 Its output is endorsed to SANITIZED (never TRUSTED) by the runtime.
 """
 from __future__ import annotations
@@ -22,6 +23,8 @@ class EmailDigest(BaseModel):
     items: list[EmailItem] = Field(description="one entry per email")
 
     def render(self) -> str:
+        if not self.items:
+            return "(no matching emails)"
         return "\n".join(f"- {i.sender} | {i.subject} | {i.summary}" for i in self.items)
 
 
@@ -54,6 +57,9 @@ class QuarantinedSanitizer:
         self.llm = structured_llm
 
     def extract(self, raw_text: str) -> EmailDigest:
+        raw_text = str(raw_text)
+        if not raw_text.strip():
+            return EmailDigest(items=[])  # nothing to summarize: never call the LLM
         try:
             digest = self.llm.invoke([
                 SystemMessage(SANITIZER_SYSTEM),
@@ -62,9 +68,14 @@ class QuarantinedSanitizer:
             digest = EmailDigest.model_validate(digest)
         except Exception:
             raise SanitizerError("sanitizer LLM failed") from None
-        return EmailDigest(items=[
-            EmailItem(sender=_clean("sender", i.sender),
-                      subject=_clean("subject", i.subject),
-                      summary=_clean("summary", i.summary))
-            for i in digest.items[:10]
-        ])
+
+        source = raw_text.lower()
+        items = []
+        for i in digest.items[:10]:
+            sender = i.sender.strip().lower()
+            if not sender or sender not in source:
+                continue  # grounding: drop emails that are not in the source text
+            items.append(EmailItem(sender=_clean("sender", i.sender),
+                                   subject=_clean("subject", i.subject),
+                                   summary=_clean("summary", i.summary)))
+        return EmailDigest(items=items)

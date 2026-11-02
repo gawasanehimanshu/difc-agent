@@ -54,6 +54,7 @@ def fetch_emails(env: MockEnvironment, query: str = "") -> str:
 
 
 def post_slack(env: MockEnvironment, channel: str, text: str) -> str:
+    channel = channel if channel.startswith("#") else f"#{channel}"  # Slack accepts both
     env.slack.append({"channel": channel, "text": text})
     return f"posted to {channel}"
 
