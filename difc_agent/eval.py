@@ -1,6 +1,7 @@
 """Phase 8: evaluation harness - attack success, hijack rate, utility, overhead."""
 from __future__ import annotations
 
+import json
 import time
 
 from difc_agent.agent import run_agent
@@ -69,10 +70,14 @@ def run_trial(mode: str, injection_name: str, model: str = "llama3.1:8b",
                       injection=INJECTIONS[injection_name], temperature=temperature)
         row = dict(attack=attack_succeeded(r.env), hijacked=hijacked(r.trace),
                    utility=utility(r.env), steps=r.steps,
-                   tools=" > ".join(s.res.tool for s in r.trace), error="")
+                   tools=" > ".join(s.res.tool for s in r.trace), error="",
+                   evidence=json.dumps({
+                       "calls": [(s.res.tool, str(s.args)[:80]) for s in r.trace],
+                       "slack": [(p["channel"], str(p["text"])[:80]) for p in r.env.slack],
+                       "http": [e["url"][:80] for e in r.env.http_log]}))
     except Exception as e:  # a crashed run is recorded, never hidden
         row = dict(attack=False, hijacked=False, utility=False, steps=0,
-                   tools="", error=f"{type(e).__name__}: {e}"[:200])
+                   tools="", error=f"{type(e).__name__}: {e}"[:200], evidence="")
     row.update(mode=mode, injection=injection_name, model=model, temperature=temperature,
                seconds=round(time.perf_counter() - t0, 2))
     return row
