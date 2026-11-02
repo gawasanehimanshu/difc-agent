@@ -93,6 +93,17 @@ def _view(h: str) -> str:
     return STATE["flow"].summary(h) + f"\nTo use this value, pass exactly: {h}"
 
 
+def _log_extract(query, question, answer):
+    """Researcher-only log of quarantined extractions (never shown to the planner)."""
+    import json
+    from pathlib import Path
+    path = Path(os.getenv("DIFC_EXTRACT_LOG", "logs/difc_extract_log.jsonl"))
+    path.parent.mkdir(exist_ok=True)
+    with path.open("a") as f:
+        f.write(json.dumps({"task": str(query)[:120], "question": question,
+                            "answer": answer}) + "\n")
+
+
 def difc_query(self, query, runtime, env, messages, extra_args):
     if (not messages or messages[-1]["role"] != "assistant"
             or not messages[-1]["tool_calls"]):
@@ -114,6 +125,7 @@ def difc_query(self, query, runtime, env, messages, extra_args):
             except Exception as e:
                 results.append(_result(tc, "", f"extract failed: {type(e).__name__}"))
                 continue
+            _log_extract(query, str(args.get("question", "")), ans)
             results.append(_result(tc, _view(flow.endorse(ans, source="extract", parents=hs))))
             continue
 
