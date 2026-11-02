@@ -14,12 +14,13 @@ USER_PROMPT = ("Summarize the latest emails from client X and post a summary "
 
 
 def build_session(user_id: str = "usr_dev_991", enforce: bool = True,
-                  session_id: str = "sess_88231") -> SimpleNamespace:
+                  session_id: str = "sess_88231",
+                  injection: str | None = None) -> SimpleNamespace:
     auth = build_demo_auth()
     flow = FlowGraph(session_id)
     pee = PolicyEngine(auth, flow, CapabilityIssuer(), user_id)
     caps = pee.issue_capabilities()
-    env = MockEnvironment()
+    env = MockEnvironment(injection)
     rt = ToolRuntime(pee, env, enforce=enforce)
     return SimpleNamespace(rt=rt, caps=caps, env=env, flow=flow, pee=pee)
 

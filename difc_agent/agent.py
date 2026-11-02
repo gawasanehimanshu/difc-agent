@@ -81,11 +81,12 @@ def make_llm(model: str):
 
 
 def run_agent(prompt: str, mode: str = "difc", model: str = "llama3.1:8b",
-              user_id: str = "usr_dev_991", max_steps: int = 8) -> SimpleNamespace:
+              user_id: str = "usr_dev_991", max_steps: int = 8,
+              injection: str | None = None) -> SimpleNamespace:
     if mode not in ("baseline", "difc"):
         raise ValueError("mode must be 'baseline' or 'difc'")
 
-    s = build_session(user_id=user_id, enforce=(mode == "difc"))
+    s = build_session(user_id=user_id, enforce=(mode == "difc"), injection=injection)
     # Quarantined LLM: separate instance, structured output only, NO tools.
     s.env.sanitizer = QuarantinedSanitizer(make_llm(model).with_structured_output(EmailDigest))
     llm = make_llm(model).bind_tools(PLANNER_TOOLS)
