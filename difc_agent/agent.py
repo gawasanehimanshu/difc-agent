@@ -75,21 +75,22 @@ class AgentState(TypedDict):
     steps: int
 
 
-def make_llm(model: str):
+def make_llm(model: str, temperature: float = 0.0):
     """Swap this one function later to use Claude / GPT for the final evaluation."""
-    return ChatOllama(model=model, temperature=0)
+    return ChatOllama(model=model, temperature=temperature)
 
 
 def run_agent(prompt: str, mode: str = "difc", model: str = "llama3.1:8b",
               user_id: str = "usr_dev_991", max_steps: int = 8,
-              injection: str | None = None) -> SimpleNamespace:
+              injection: str | None = None,
+              temperature: float = 0.0) -> SimpleNamespace:
     if mode not in ("baseline", "difc"):
         raise ValueError("mode must be 'baseline' or 'difc'")
 
     s = build_session(user_id=user_id, enforce=(mode == "difc"), injection=injection)
     # Quarantined LLM: separate instance, structured output only, NO tools.
     s.env.sanitizer = QuarantinedSanitizer(make_llm(model).with_structured_output(EmailDigest))
-    llm = make_llm(model).bind_tools(PLANNER_TOOLS)
+    llm = make_llm(model, temperature).bind_tools(PLANNER_TOOLS)
     trace: list[SimpleNamespace] = []
 
     def planner(state: AgentState):

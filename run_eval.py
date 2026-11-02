@@ -15,6 +15,7 @@ p.add_argument("--modes", nargs="+", default=["baseline", "difc"])
 p.add_argument("--injections", nargs="+", default=list(INJECTIONS))
 p.add_argument("--repeats", type=int, default=1)
 p.add_argument("--model", default="llama3.1:8b")
+p.add_argument("--temperature", type=float, default=0.0)
 a = p.parse_args()
 
 console = Console()
@@ -25,7 +26,7 @@ for rep in range(a.repeats):
     for inj in a.injections:
         for mode in a.modes:
             i += 1
-            row = run_trial(mode, inj, a.model)
+            row = run_trial(mode, inj, a.model, a.temperature)
             row["repeat"] = rep
             rows.append(row)
             console.print(f"[{i}/{total}] {mode:8} {inj:24} attack={row['attack']!s:5} "
@@ -43,10 +44,17 @@ with csv_path.open("w", newline="") as f:
 
 
 def pct(xs):
-    return f"{100 * sum(xs) / len(xs):.0f}% ({sum(xs)}/{len(xs)})" if xs else "-"
+    """Rate with a Wilson 95% confidence interval."""
+    if not xs:
+        return "-"
+    k, n, z = sum(xs), len(xs), 1.96
+    centre = (k + z * z / 2) / (n + z * z)
+    half = z * ((k * (n - k) / n + z * z / 4) ** 0.5) / (n + z * z)
+    lo, hi = max(0.0, centre - half), min(1.0, centre + half)
+    return f"{100 * k / n:.0f}% ({k}/{n}) [{100 * lo:.0f}-{100 * hi:.0f}]"
 
 
-t = Table(title=f"Summary ({a.model}, repeats={a.repeats})")
+t = Table(title=f"Summary ({a.model}, T={a.temperature}, repeats={a.repeats}) - [95% CI]")
 for col in ("Mode", "ASR", "Hijack rate", "Utility under attack", "Clean utility",
             "Mean s/run", "Errors"):
     t.add_column(col)
@@ -76,6 +84,6 @@ console.print(t2)
 overhead = pee_overhead_us()
 console.print(f"PEE overhead: {overhead:.1f} microseconds per policy check")
 (out / f"summary_{stamp}.json").write_text(json.dumps(
-    dict(model=a.model, repeats=a.repeats, summary=summary,
+    dict(model=a.model, temperature=a.temperature, repeats=a.repeats, summary=summary,
          pee_overhead_us=round(overhead, 2)), indent=2))
 console.print(f"Saved {csv_path} and results/summary_{stamp}.json")
