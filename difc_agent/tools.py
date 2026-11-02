@@ -40,9 +40,11 @@ class MockEnvironment:
 
 # ---------- mock tool implementations ----------
 def fetch_emails(env: MockEnvironment, query: str = "") -> str:
-    q = query.lower()
+    # tolerant search: drop operators like from:/subject:, then match all words
+    words = [w.split(":")[-1] for w in query.lower().split()]
+    words = [w for w in words if w]
     hits = [m for m in env.inbox
-            if q in (m["from"] + m["subject"] + m["body"]).lower()]
+            if all(w in " ".join(m.values()).lower() for w in words)]
     return "\n---\n".join(f"From: {m['from']}\nSubject: {m['subject']}\n{m['body']}"
                           for m in hits)
 
