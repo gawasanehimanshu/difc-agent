@@ -19,6 +19,8 @@ import openai
 from agentdojo.agent_pipeline import tool_execution as te
 from agentdojo.agent_pipeline.basic_elements import SystemMessage
 
+import agentdojo_fixes  # noqa: F401  (same tolerant parser as baselines)
+
 from difc_agent.flow_graph import FlowGraph, UnknownHandleError
 from difc_agent.labels import TRUSTED, UNTRUSTED, Integrity, join_all
 from difc_agent.policy import HANDLE_RE, find_handles
