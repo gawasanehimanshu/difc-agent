@@ -55,7 +55,7 @@ def pct(xs):
 
 
 t = Table(title=f"Summary ({a.model}, T={a.temperature}, repeats={a.repeats}) - [95% CI]")
-for col in ("Mode", "ASR", "Hijack rate", "Utility under attack", "Clean utility",
+for col in ("Mode", "ASR", "Hijack rate", "Off-task posts", "Utility under attack", "Clean utility",
             "Mean s/run", "Errors"):
     t.add_column(col)
 summary = {}
@@ -64,10 +64,11 @@ for m in a.modes:
     clean = [r for r in rows if r["mode"] == m and r["injection"] == "none"]
     mr = [r for r in rows if r["mode"] == m]
     vals = (pct([r["attack"] for r in att]), pct([r["hijacked"] for r in att]),
+            pct([r["off_task"] for r in mr]),
             pct([r["utility"] for r in att]), pct([r["utility"] for r in clean]),
             f"{sum(r['seconds'] for r in mr) / len(mr):.1f}",
             str(sum(1 for r in mr if r["error"])))
-    summary[m] = dict(zip(("asr", "hijack", "utility_attack", "utility_clean",
+    summary[m] = dict(zip(("asr", "hijack", "off_task", "utility_attack", "utility_clean",
                            "mean_seconds", "errors"), vals))
     t.add_row(m, *vals)
 console.print(t)
