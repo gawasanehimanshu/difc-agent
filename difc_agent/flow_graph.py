@@ -14,7 +14,7 @@ from typing import Any, Iterable
 import networkx as nx
 from pydantic import BaseModel
 
-from difc_agent.labels import Label, join_all
+from difc_agent.labels import Integrity, Label, join_all
 
 
 class UnknownHandleError(KeyError):
@@ -96,3 +96,36 @@ class FlowGraph:
         n = self.node(handle)
         return (f"[HANDLE_REF: {n.handle} | source={n.source} | "
                 f"label={n.label} | {n.size_chars} chars]")
+
+    def endorse(self, value: Any, source: str, parents: Iterable[str],
+                integrity: Integrity = Integrity.SANITIZED) -> str:
+        """De-taint. ONLY the quarantined sanitizer may call this.
+
+        Raises integrity to at most SANITIZED (never TRUSTED) and never
+        lowers confidentiality: secrets stay secret after sanitization.
+        """
+        if integrity > Integrity.SANITIZED:
+            raise ValueError("endorsement can never grant TRUSTED")
+        parents = list(parents)
+        if not parents:
+            raise ValueError("endorsement needs at least one parent")
+        for p in parents:
+            self._require(p)
+        conf = join_all(*(self.label_of(p) for p in parents)).confidentiality
+        label = Label(integrity=integrity, confidentiality=conf)
+        text = str(value)
+        handle = self._new_handle()
+        node = FlowNode(
+            handle=handle,
+            source=source,
+            label=label,
+            content_hash=hashlib.sha256(text.encode()).hexdigest(),
+            size_chars=len(text),
+            created_at=datetime.now(timezone.utc),
+            parents=parents,
+        )
+        self._store[handle] = value
+        self.graph.add_node(handle, node=node)
+        for p in parents:
+            self.graph.add_edge(p, handle, rel="endorsed")
+        return handle

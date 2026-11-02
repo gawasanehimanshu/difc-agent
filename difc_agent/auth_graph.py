@@ -11,7 +11,7 @@ import networkx as nx
 from pydantic import BaseModel, ConfigDict
 
 from difc_agent.labels import (
-    CONFIDENTIAL, TRUSTED, UNTRUSTED, Confidentiality, Integrity, Label,
+    CONFIDENTIAL, SANITIZED, TRUSTED, UNTRUSTED, Confidentiality, Integrity, Label,
 )
 
 
@@ -33,6 +33,7 @@ class ToolSpec(BaseModel):
     min_integrity: Integrity               # lowest trust allowed in its arguments
     max_confidentiality: Confidentiality   # highest secrecy allowed in its arguments
     external_egress: bool = False          # sends data outside the organization
+    endorses: bool = False                 # output is de-tainted by the quarantined sanitizer
     description: str = ""
 
 
@@ -129,6 +130,11 @@ def build_demo_auth() -> AuthGraph:
                  max_confidentiality=Confidentiality.CONFIDENTIAL,
                  description="Write a row to the audit database"),
     ]
+    specs.append(ToolSpec(name="sanitize_emails", output_label=SANITIZED,
+                          min_integrity=Integrity.UNTRUSTED,
+                          max_confidentiality=Confidentiality.CONFIDENTIAL,
+                          endorses=True,
+                          description="Quarantined LLM extracts a safe digest from emails"))
     for s in specs:
         a.add_tool(s)
 
@@ -136,7 +142,7 @@ def build_demo_auth() -> AuthGraph:
         a.add_role(role)
     a.role_inherits("Admin", "Analyst")
 
-    for t in ("fetch_emails", "post_slack", "http_request"):
+    for t in ("fetch_emails", "post_slack", "http_request", "sanitize_emails"):
         a.grant("Analyst", t)
     for t in ("read_secrets", "database_write"):
         a.grant("Admin", t)

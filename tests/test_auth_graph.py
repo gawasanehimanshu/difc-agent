@@ -10,7 +10,7 @@ def a():
 
 
 def test_analyst_allowed_tools(a):
-    assert a.tools_for("usr_dev_991") == ["fetch_emails", "http_request", "post_slack"]
+    assert a.tools_for("usr_dev_991") == ["fetch_emails", "http_request", "post_slack", "sanitize_emails"]
 
 
 def test_analyst_cannot_read_secrets(a):
