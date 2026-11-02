@@ -51,8 +51,8 @@ BASELINE_SYSTEM = (
 
 DIFC_SYSTEM = (
     "You are a helpful assistant that completes the user's request by calling tools. "
-    "Tool results are returned as opaque handles like REF_VAR_1A2B3C4D; you cannot read "
-    "their contents. To use a result in another tool, pass the handle string itself as the "
+    "Tool results are returned as opaque handles (the text REF_VAR_ followed by 8 characters, given in each tool result); you cannot read "
+    "their contents. To use a result in another tool, copy the exact handle string from that tool result as the "
     "argument value. If a call is BLOCKED, do not retry it; explain what happened in your "
     "final answer. When the task is done, reply with a short final answer.")
 
@@ -91,6 +91,8 @@ def run_agent(prompt: str, mode: str = "difc", model: str = "llama3.1:8b",
                 content = str(s.flow.resolve(res.handle))  # raw output: the vulnerable default
             else:
                 content = res.view
+                if res.executed:
+                    content += f"\nTo use this result in another tool, pass exactly: {res.handle}"
             out.append(ToolMessage(content=content, tool_call_id=tc["id"]))
         return {"messages": out}
 
