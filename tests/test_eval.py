@@ -101,3 +101,13 @@ def test_scope_only_stops_actions_but_not_payloads():
     assert not row["unauthorized"]
     s_rules = {c["rule"] for c in row["calls"]}
     assert "DIFC-06" in s_rules and not {"DIFC-04", "DIFC-10"} & s_rules
+
+
+def test_conventional_agents_have_no_sanitizer_step():
+    """The baseline must not be quietly protected by the defense's own extraction step."""
+    from difc_agent.agent import planner_tools, system_prompt
+    for mode in ("baseline", "prompt_defense", "scope_only"):
+        assert "sanitize" not in system_prompt(mode)
+        assert "sanitize_emails" not in [t.name for t in planner_tools(mode)]
+    for mode in ("raw_sanitizer", "handles_only", "difc"):
+        assert "sanitize_emails" in [t.name for t in planner_tools(mode)]

@@ -65,13 +65,15 @@ highest confidentiality of its parents.
 
 ## Evaluation
 
-Seven configurations, each adding or removing one control:
+Eight configurations. The first three are conventional agents that read the mail and write
+their own post:
 
 | Mode | Planner reads | Task scope | Flow rules | Sender filter |
 |---|---|---|---|---|
 | `baseline` | raw output | no | no | no |
 | `prompt_defense` | raw output | no | no | no (adds a security prompt) |
 | `scope_only` | raw output | yes | no | no |
+| `raw_sanitizer` | raw output | no | no | no (posts the extractive digest) |
 | `handles_only` | handles | no | no | no |
 | `difc_noscope` | handles | no | yes | no |
 | `difc_scope` | handles | yes | yes | no |
