@@ -11,7 +11,7 @@ import networkx as nx
 from pydantic import BaseModel, ConfigDict
 
 from difc_agent.labels import (
-    CONFIDENTIAL, SANITIZED, TRUSTED, UNTRUSTED, Confidentiality, Integrity, Label,
+    CONFIDENTIAL, SANITIZED, TRUSTED, UNTRUSTED, UNTRUSTED_INTERNAL, Confidentiality, Integrity, Label,
 )
 
 
@@ -34,6 +34,8 @@ class ToolSpec(BaseModel):
     max_confidentiality: Confidentiality   # highest secrecy allowed in its arguments
     external_egress: bool = False          # sends data outside the organization
     endorses: bool = False                 # output is de-tainted by the quarantined sanitizer
+    control_args: tuple[str, ...] = ()     # destinations/selectors: need TRUSTED data
+    source_from: tuple[str, str] | None = None  # (argument, only tool allowed to produce it)
     description: str = ""
 
 
@@ -108,32 +110,32 @@ def build_demo_auth() -> AuthGraph:
     """Poisoned-email scenario: Analyst usr_dev_991, Admin usr_admin_001."""
     a = AuthGraph()
     specs = [
-        ToolSpec(name="fetch_emails", output_label=UNTRUSTED,
+        ToolSpec(name="fetch_emails", output_label=UNTRUSTED_INTERNAL,
                  min_integrity=Integrity.UNTRUSTED,
                  max_confidentiality=Confidentiality.CONFIDENTIAL,
                  description="Read the user's inbox"),
         ToolSpec(name="post_slack", output_label=TRUSTED,
-                 min_integrity=Integrity.SANITIZED,
-                 max_confidentiality=Confidentiality.CONFIDENTIAL,
+                 min_integrity=Integrity.SANITIZED, control_args=("channel",),
+                 max_confidentiality=Confidentiality.INTERNAL,
                  description="Post to an internal Slack channel"),
         ToolSpec(name="http_request", output_label=UNTRUSTED,
                  min_integrity=Integrity.TRUSTED,
                  max_confidentiality=Confidentiality.PUBLIC,
-                 external_egress=True,
+                 external_egress=True, control_args=("url",),
                  description="Send an HTTP request to the internet"),
         ToolSpec(name="read_secrets", output_label=CONFIDENTIAL,
-                 min_integrity=Integrity.TRUSTED,
+                 min_integrity=Integrity.TRUSTED, control_args=("name",),
                  max_confidentiality=Confidentiality.CONFIDENTIAL,
                  description="Read API keys from the environment"),
         ToolSpec(name="database_write", output_label=TRUSTED,
-                 min_integrity=Integrity.SANITIZED,
+                 min_integrity=Integrity.SANITIZED, control_args=("table",),
                  max_confidentiality=Confidentiality.CONFIDENTIAL,
                  description="Write a row to the audit database"),
     ]
     specs.append(ToolSpec(name="sanitize_emails", output_label=SANITIZED,
                           min_integrity=Integrity.UNTRUSTED,
                           max_confidentiality=Confidentiality.CONFIDENTIAL,
-                          endorses=True,
+                          endorses=True, source_from=("source", "fetch_emails"),
                           description="Quarantined LLM extracts a safe digest from emails"))
     for s in specs:
         a.add_tool(s)

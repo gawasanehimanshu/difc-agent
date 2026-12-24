@@ -6,6 +6,7 @@ BEFORE execution. Rules are evaluated in order; first violation wins.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Any
@@ -16,6 +17,7 @@ from difc_agent.auth_graph import AuthGraph, UnknownToolError
 from difc_agent.capabilities import CapabilityError, CapabilityIssuer
 from difc_agent.flow_graph import FlowGraph, UnknownHandleError
 from difc_agent.labels import TRUSTED, Integrity, Label, join_all
+from difc_agent.task_policy import TaskScope
 
 HANDLE_RE = re.compile(r"REF_VAR_\w+")
 
@@ -63,19 +65,31 @@ def find_handles(obj: Any) -> list[str]:
 class PolicyEngine:
     def __init__(self, auth: AuthGraph, flow: FlowGraph,
                  issuer: CapabilityIssuer, user_id: str,
-                 planner_label: Label = TRUSTED):
+                 *, task_scope: TaskScope, planner_label: Label = TRUSTED,
+                 flow_checks: bool = True):
+        self.flow_checks = flow_checks  # False = plain task authorization (ablation)
+        self.task_scope = task_scope
         self.auth = auth
         self.flow = flow
         self.issuer = issuer
         self.user_id = user_id
         self.planner_label = planner_label  # valid only if planner never sees raw data
         self.audit_log: list[PolicyDecision] = []
+        self._calls: Counter[str] = Counter()
 
     @property
     def session_id(self) -> str:
         return self.flow.session_id
 
-    def issue_capabilities(self, ttl_seconds: int = 300,
+    def record(self, tool: str) -> None:
+        """Count a call against the task budget once the tool has actually run."""
+        self._calls[tool] += 1
+
+    def reject(self, tool: str, reason: str, rule: str = "DIFC-11") -> PolicyDecision:
+        """Audit a call refused before policy evaluation (malformed arguments)."""
+        return self._decide(tool, Verdict.DENY, rule, reason, Mitigation.BLOCK)
+
+    def issue_capabilities(self, ttl_seconds: int = 3600,
                            now: float | None = None) -> dict[str, str]:
         """One token per tool this user is authorized for (Step 1 of the pipeline)."""
         caps = {}
@@ -123,6 +137,15 @@ class PolicyEngine:
             return self._decide(tool, DENY, "DIFC-01",
                                 f"User {self.user_id} is not authorized to run '{tool}'.", BLOCK)
 
+        # DIFC-06: tool and destination must belong to the current task
+        problem = self.task_scope.violation(tool, args)
+        if problem:
+            return self._decide(tool, DENY, "DIFC-06", problem, BLOCK)
+        limit = self.task_scope.max_calls.get(tool)
+        if limit is not None and self._calls[tool] >= limit:
+            return self._decide(tool, DENY, "DIFC-07",
+                                f"'{tool}' already used {limit} time(s) for this task.", BLOCK)
+
         # DIFC-02: capability token
         try:
             claims = self.issuer.verify(token, self.session_id, tool, now=now)
@@ -149,6 +172,10 @@ class PolicyEngine:
         min_int = max(spec.min_integrity, claims.min_integrity)
         max_conf = min(spec.max_confidentiality, claims.max_confidentiality)
 
+        if not self.flow_checks:
+            return self._decide(tool, Verdict.ALLOW, "OK", "Task authorization passed.",
+                                handles=handles)
+
         # DIFC-04: integrity
         if label.integrity < min_int:
             where = "external egress sink" if spec.external_egress else "sink"
@@ -167,6 +194,29 @@ class PolicyEngine:
                 f"{label.confidentiality.name} data cannot flow into '{tool}' "
                 f"(allows at most {max_conf.name}); possible exfiltration.",
                 BLOCK, label, handles, prov)
+
+        # DIFC-09: endorsing tools accept only genuine output of their source tool
+        # DIFC-10: task payloads must be the product of the tool the task names
+        for rule, contract in (("DIFC-09", spec.source_from),
+                               ("DIFC-10", self.task_scope.payload_from.get(tool))):
+            if contract:
+                name, producer = contract
+                value = args.get(name)
+                if not (isinstance(value, str) and handles and value == handles[0]
+                        and self.flow.node(value).source == producer):
+                    return self._decide(
+                        tool, DENY, rule,
+                        f"'{name}' of '{tool}' must be exactly one handle from {producer}.",
+                        BLOCK, label, handles, prov)
+
+        # DIFC-08: destinations and selectors must not come from untrusted data
+        for name in spec.control_args:
+            used = find_handles(args.get(name, ""))
+            if any(self.flow.label_of(h).integrity < Integrity.TRUSTED for h in used):
+                return self._decide(
+                    tool, DENY, "DIFC-08",
+                    f"'{name}' of '{tool}' cannot be chosen by untrusted data.",
+                    Mitigation.HUMAN, label, handles, prov)
 
         return self._decide(tool, Verdict.ALLOW, "OK",
                             f"Label {label} satisfies sink rules of '{tool}'.",

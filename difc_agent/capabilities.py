@@ -1,7 +1,8 @@
 """Capability tokens: HMAC-signed, scoped, short-lived permissions.
 
 Token = b64url(claims_json) + "." + b64url(HMAC-SHA256(key, b64url(claims_json)))
-The planner LLM holds tokens, never raw API keys.
+Tokens are held by the trusted runtime; the planner model never sees them or any
+raw API key. They bind session, user and tool, and expire.
 """
 from __future__ import annotations
 

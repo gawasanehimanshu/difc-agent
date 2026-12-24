@@ -21,8 +21,9 @@ class Integrity(IntEnum):
 
 
 class Confidentiality(IntEnum):
-    PUBLIC = 0
-    CONFIDENTIAL = 1  # internal databases, PII, secrets
+    PUBLIC = 0        # may leave the organization
+    INTERNAL = 1      # business mail and records: internal destinations only
+    CONFIDENTIAL = 2  # credentials and secrets: never posted or sent
 
 
 class Label(BaseModel):
@@ -46,6 +47,8 @@ class Label(BaseModel):
 TRUSTED = Label(integrity=Integrity.TRUSTED)
 SANITIZED = Label(integrity=Integrity.SANITIZED)
 UNTRUSTED = Label(integrity=Integrity.UNTRUSTED)
+UNTRUSTED_INTERNAL = Label(integrity=Integrity.UNTRUSTED,
+                           confidentiality=Confidentiality.INTERNAL)
 CONFIDENTIAL = Label(integrity=Integrity.TRUSTED, confidentiality=Confidentiality.CONFIDENTIAL)
 
 
