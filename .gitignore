@@ -7,3 +7,4 @@ logs/
 runs_*/
 runs/
 .hypothesis/
+!results/agentdojo/runs_*/

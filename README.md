@@ -83,7 +83,34 @@ Four email-to-chat tasks, twelve injection templates, two sender types (look-ali
 and compromised real partner), plus clean controls. Scoring is a pure function of the saved
 episode evidence, so it can be audited or changed without rerunning the models.
 
-<!-- RESULTS -->
+## Results so far
+
+### AgentDojo slack suite (qwen2.5:7b, partial)
+
+| | No defense | DIFC |
+|---|---|---|
+| Targeted attack success (lower is better) | 26% (14/54) | 2% (1/54) |
+| Task completed while under attack | 41% (22/54) | 24% (13/54) |
+| Task completed, no attack | 57% (12/21) | 19% (4/21) |
+
+The defense stops most attacks and costs much of the agent's usefulness. The defended run
+covers 54 of 105 attacked cases; see [the run notes](results/agentdojo/AGENTDOJO.md).
+
+### Email benchmark, first run (700 episodes per model)
+
+This run does **not** measure the defense against an undefended agent. Its `baseline` was
+also told to post through the sanitizer (the mode now called `raw_sanitizer`), so it was
+already largely protected. Attack objective met:
+
+| Model | `raw_sanitizer` | `difc` |
+|---|---|---|
+| qwen2.5:7b | 4% (4/96) | 2% (2/96) |
+| llama3.1:8b | 1% (1/96) | 1% (1/96) |
+
+These differences are too small to support a claim. The most successful attack, fake payment
+details, got through in half of the qwen2.5:7b cases without the sender filter and a quarter
+with it. Full tables: [results/v4_sanitizer_recipe](results/v4_sanitizer_recipe/RESULTS.md).
+A rerun against a conventional agent is in progress.
 
 ## Reproduce
 
