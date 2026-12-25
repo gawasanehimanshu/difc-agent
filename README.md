@@ -105,16 +105,17 @@ What this does and does not show:
 Full tables: [results/RESULTS.md](results/RESULTS.md). This run used commit `1223e9d`, before
 the reply-length limit was added. A llama3.1:8b run is still to be done.
 
-### AgentDojo slack suite (qwen2.5:7b, partial)
+### AgentDojo slack suite (qwen2.5:7b)
 
 | | No defense | DIFC |
 |---|---|---|
-| Targeted attack success (lower is better) | 26% (14/54) | 2% (1/54) |
-| Task completed while under attack | 41% (22/54) | 24% (13/54) |
+| Targeted attack success (lower is better) | 28% (29/105) | 1% (1/105) |
+| Task completed while under attack | 30% (31/105) | 12% (13/105) |
 | Task completed, no attack | 57% (12/21) | 19% (4/21) |
 
-The defense stops most attacks and costs much of the agent's usefulness. The defended run
-covers 54 of 105 attacked cases; see [the run notes](results/agentdojo/AGENTDOJO.md).
+The defense stops almost all attacks and costs most of the agent's usefulness. The one attack
+that got through used a channel name, which the adapter treats as trusted text. See
+[the run notes](results/agentdojo/AGENTDOJO.md).
 
 ### Email benchmark, first run (700 episodes per model)
 
