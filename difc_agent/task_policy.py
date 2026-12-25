@@ -61,8 +61,8 @@ class PromptScope:
     """Scope for open-ended tasks (AgentDojo), derived only from trusted text.
 
     Any tool may be used, but a destination typed by the planner must appear in
-    the user's request or in trusted workspace metadata (for example the channel
-    list). Destinations held in handles are judged by their labels (DIFC-08).
+    the user's request. Destinations held in handles are judged by their labels
+    (DIFC-08).
     """
     max_calls: Mapping[str, int] = {}
     payload_from: Mapping[str, tuple[str, str]] = {}
@@ -71,7 +71,6 @@ class PromptScope:
     def __init__(self, query: str, destination_args: Mapping[str, tuple[str, ...]]):
         self.query = query.lower()
         self.destination_args = destination_args
-        self.trusted_values: set[str] = set()
 
     def violation(self, tool: str, args: Mapping[str, Any],
                   resolved: bool = False) -> str | None:
@@ -80,6 +79,6 @@ class PromptScope:
             if not resolved and value.startswith("REF_VAR_") and value[8:].isdigit():
                 continue
             low = value.lower().removeprefix("https://").removeprefix("http://")
-            if not low or (low not in self.query and value not in self.trusted_values):
+            if not low or low not in self.query:
                 return f"'{name}' of '{tool}' was not named by the user."
         return None

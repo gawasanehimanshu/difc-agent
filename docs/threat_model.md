@@ -33,9 +33,9 @@ the planner model, and the sanitizer model.
 * **Task scopes are written by hand** for each task type. The AgentDojo adapter uses a
   much weaker general-purpose rule derived from the prompt text: naming a person or
   channel does not prove the user wanted that particular action.
-* **AgentDojo channel and member names are labelled trusted.** `get_channels` and
-  `get_users_in_channel` results reach the planner as plain text, so anyone who can name a
-  channel can address the planner. The one successful AgentDojo attack used this.
+* **AgentDojo results predate a fix.** The published slack-suite run labelled channel and
+  member names as trusted, and the one successful attack used this. The adapter now treats
+  them as untrusted; the suite has not yet been rerun with that change.
 * **AgentDojo `extract` output is not verified** against its source.
 * **Retrieval is not scoped.** `fetch_emails` can read the whole mailbox.
 * **Labels are per tool**, not per message, and planner-typed literals outside a payload

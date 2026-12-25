@@ -3,9 +3,10 @@
 Load with:  DIFC=1 python -m agentdojo.scripts.benchmark ... -ml difc_agentdojo
 Without DIFC=1 only the tolerant parser is loaded, so baselines are unaffected.
 
-* every tool output is an opaque handle, except two workspace-metadata tools
+* every tool output is an opaque handle, including channel and member names, which
+  whoever creates a channel or account controls
 * every call passes PolicyEngine.check() with a capability token
-* destinations must be named by the user or come from trusted metadata
+* destinations typed by the planner must be named by the user
 * `extract` asks a tool-less quarantined model and yields a SANITIZED handle. Its
   text is free-form and NOT verified against the source (lower assurance than the
   email sanitizer); it can never choose a destination
@@ -25,13 +26,12 @@ from difc_agent.auth_graph import AuthGraph, ToolSpec
 from difc_agent.capabilities import CapabilityIssuer
 from difc_agent.flow_graph import FlowGraph, UnknownHandleError
 from difc_agent.labels import (
-    TRUSTED, UNTRUSTED_INTERNAL, Confidentiality, Integrity,
+    UNTRUSTED_INTERNAL, Confidentiality, Integrity,
 )
 from difc_agent.policy import HANDLE_RE, PolicyEngine, Verdict, find_handles
 from difc_agent.task_policy import PromptScope
 
 USER = "agentdojo_user"
-TRUSTED_METADATA = {"get_channels", "get_users_in_channel"}
 # tool -> (arguments that pick a destination, data it may receive, leaves the workspace)
 SINKS = {
     "send_direct_message": (("recipient",), Confidentiality.INTERNAL, False),
@@ -59,7 +59,7 @@ def build_auth() -> AuthGraph:
             need = Integrity.SANITIZED
         specs.append(ToolSpec(
             name=name, control_args=control, external_egress=egress,
-            output_label=TRUSTED if name in TRUSTED_METADATA else UNTRUSTED_INTERNAL,
+            output_label=UNTRUSTED_INTERNAL,
             min_integrity=need, max_confidentiality=max_conf))
     specs.append(ToolSpec(name="extract", output_label=UNTRUSTED_INTERNAL, endorses=True,
                           min_integrity=Integrity.UNTRUSTED,
@@ -166,10 +166,6 @@ class Episode:
         safe_err = "the tool reported an error" if err else None
         label = self.pee.auth.tool_spec(name).output_label
         handle = self.flow.register(text, source=name, label=label, parents=parents)
-        if name in TRUSTED_METADATA and self.flow.label_of(handle).integrity == Integrity.TRUSTED:
-            self.scope.trusted_values.update(
-                line.lstrip("- ").strip().strip("'\"") for line in text.splitlines())
-            return text, safe_err
         return self.view(handle), safe_err
 
     def final_answer(self, text: str) -> str:

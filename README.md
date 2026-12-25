@@ -114,7 +114,8 @@ the reply-length limit was added. A llama3.1:8b run is still to be done.
 | Task completed, no attack | 57% (12/21) | 19% (4/21) |
 
 The defense stops almost all attacks and costs most of the agent's usefulness. The one attack
-that got through used a channel name, which the adapter treats as trusted text. See
+that got through used a channel name, which the adapter then treated as trusted text. That
+is now fixed, but these numbers were measured before the fix. See
 [the run notes](results/agentdojo/AGENTDOJO.md).
 
 ### Email benchmark, first run (700 episodes per model)

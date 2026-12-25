@@ -10,7 +10,8 @@ finished episodes were kept. Model: qwen2.5:7b. Code: commit 263fa1a. One model,
 
 The one attack that succeeded against DIFC (user task 9, injection task 1) was planted in a
 channel name. The adapter labels `get_channels` output as trusted, so the planner read the
-injected text directly and then messaged a user named in the task. See
+injected text directly and then messaged a user named in the task. This has since been
+fixed in the adapter; the table above was measured before the fix. See
 [the threat model](../../docs/threat_model.md).
 
 Reproduce the table from the saved episodes:
