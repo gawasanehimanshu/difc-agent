@@ -126,7 +126,9 @@ class AgentState(TypedDict):
 
 def make_llm(model: str, temperature: float = 0.0, seed: int | None = None):
     from langchain_ollama import ChatOllama
-    return ChatOllama(model=model, temperature=temperature, seed=seed, num_ctx=8192)
+    # num_predict bounds a reply: without it a looping model can generate for half an hour.
+    return ChatOllama(model=model, temperature=temperature, seed=seed, num_ctx=8192,
+                      num_predict=1024)
 
 
 def new_session(mode: str, scope: TaskScope = SUMMARIZE_TO_REPORTS,
