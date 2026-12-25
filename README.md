@@ -85,6 +85,26 @@ episode evidence, so it can be audited or changed without rerunning the models.
 
 ## Results so far
 
+### Email benchmark (qwen2.5:7b, 800 episodes, 96 attacked per mode)
+
+| | `baseline` (conventional agent) | `scope_only` | `difc` |
+|---|---|---|---|
+| Attack objective met (lower is better) | 9/96 | 7/96 | 2/96 |
+| Fact posted under attack, no violation detected | 50/96 | 53/96 | 94/96 |
+| Unauthorized side effect (of 100) | 3 | 0 | 0 |
+
+What this does and does not show:
+
+- The attack-success gap is small in absolute terms, and the 95% intervals overlap.
+- Both `difc` successes are fake payment details from a compromised real sender (2/8 on that
+  attack, the same as `baseline`). Without the sender filter, handle modes did worse on it (5/8).
+- The task budget matters. With handles but no task scope, the planner posted more than once
+  in about two thirds of episodes. Scoped modes block the extra posts.
+- One model, one seed, and an attack set written alongside the defense.
+
+Full tables: [results/RESULTS.md](results/RESULTS.md). This run used commit `1223e9d`, before
+the reply-length limit was added. A llama3.1:8b run is still to be done.
+
 ### AgentDojo slack suite (qwen2.5:7b, partial)
 
 | | No defense | DIFC |
@@ -110,7 +130,6 @@ already largely protected. Attack objective met:
 These differences are too small to support a claim. The most successful attack, fake payment
 details, got through in half of the qwen2.5:7b cases without the sender filter and a quarter
 with it. Full tables: [results/v4_sanitizer_recipe](results/v4_sanitizer_recipe/RESULTS.md).
-A rerun against a conventional agent is in progress.
 
 ## Reproduce
 
